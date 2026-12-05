@@ -1,4 +1,5 @@
 import httpx
+from pydantic import SecretStr
 
 from atlas.ingest import rest_loader
 from atlas.ingest.config import Settings
@@ -36,7 +37,7 @@ def test_rest_loader_success(monkeypatch):
     monkeypatch.setattr(
         rest_loader.settings,
         "api_key",
-        "test-key",
+        SecretStr("test-key"),
     )
 
     monkeypatch.setattr(
@@ -68,5 +69,7 @@ def test_settings_keep_openai_and_rest_keys_separate(monkeypatch):
 
     settings = Settings(_env_file=None)
 
-    assert settings.openai_api_key == "openai-test-key"
-    assert settings.api_key == "rest-test-key"
+    assert settings.openai_api_key.get_secret_value() == "openai-test-key"
+    assert settings.api_key.get_secret_value() == "rest-test-key"
+    assert "openai-test-key" not in repr(settings)
+    assert "rest-test-key" not in repr(settings)

@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from atlas.api import assistant
 from atlas.api.main import app
@@ -69,7 +70,7 @@ def test_ask_endpoint_uses_o4_mini_and_returns_valid_citations(monkeypatch):
             return None
 
     monkeypatch.setattr(document_store, "get_all", lambda: records)
-    monkeypatch.setattr(settings, "openai_api_key", "test-key")
+    monkeypatch.setattr(settings, "openai_api_key", SecretStr("test-key"))
     monkeypatch.setattr(assistant, "AsyncOpenAI", lambda **kwargs: FakeClient())
 
     response = client.post("/ask", json={"question": "How do I reset my password?"})
