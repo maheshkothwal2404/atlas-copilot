@@ -6,6 +6,7 @@ from atlas.ingest.schemas import CorpusRecord
 
 
 def load_markdown(directory: Path) -> list[CorpusRecord]:
+    """Load Markdown files with valid YAML frontmatter as corpus records."""
     records: list[CorpusRecord] = []
 
     for file_path in directory.glob("*.md"):

@@ -6,6 +6,8 @@ from atlas.exceptions import ValidationError
 
 @dataclass(frozen=True)
 class Document:
+    """Immutable source document with content and creation timestamp."""
+
     document_id: str
     title: str
     content: str
@@ -13,6 +15,7 @@ class Document:
     created_at: datetime | None = None
 
     def __post_init__(self) -> None:
+        """Validate required fields and set a default creation time."""
 
         if not self.document_id.strip():
             raise ValidationError("Document ID cannot be empty")

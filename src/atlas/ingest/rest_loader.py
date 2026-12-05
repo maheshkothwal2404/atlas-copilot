@@ -9,6 +9,7 @@ from atlas.models.ticket import Ticket, TicketStatus
 
 
 def load_rest() -> list[CorpusRecord]:
+    """Fetch paginated REST API tickets and normalize them as corpus records."""
     records: list[CorpusRecord] = []
 
     headers = {"Authorization": f"Bearer {settings.api_key}"}

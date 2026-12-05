@@ -2,6 +2,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Load REST API settings from environment variables and `.env`."""
+
     api_url: str = ""
     api_key: str = ""
     api_timeout: float = 10

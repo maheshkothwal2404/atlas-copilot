@@ -4,6 +4,7 @@ from atlas.ingest.schemas import CorpusRecord
 
 
 def check_quality(records: list[CorpusRecord]) -> None:
+    """Require a nonempty corpus with unique IDs and nonblank content."""
 
     if not records:
         raise ValueError("Corpus is empty")

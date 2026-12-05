@@ -11,6 +11,7 @@ def run_pipeline(
     data_directory: Path,
     include_rest: bool = False,
 ) -> list[CorpusRecord]:
+    """Load local records and optional REST data, then validate the corpus."""
 
     corpus: list[CorpusRecord] = []
 

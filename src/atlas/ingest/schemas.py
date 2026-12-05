@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CorpusRecord(BaseModel):
-    """Common normalized record used by Atlas Copilot."""
+    """Normalized document or ticket record produced by ingestion loaders."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -22,6 +22,7 @@ class CorpusRecord(BaseModel):
     @field_validator("record_id", "title", "content")
     @classmethod
     def validate_required_fields(cls, value: str) -> str:
+        """Reject required string fields containing only whitespace."""
         if not value.strip():
             raise ValueError("Field cannot be empty")
 

@@ -7,6 +7,7 @@ from atlas.models.ticket import Ticket, TicketStatus
 
 
 def load_csv(file_path: Path) -> list[CorpusRecord]:
+    """Load valid ticket rows from a CSV file as corpus records."""
     records: list[CorpusRecord] = []
 
     with file_path.open(mode="r", encoding="utf-8", newline="") as file:
