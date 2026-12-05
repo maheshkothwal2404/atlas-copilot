@@ -14,6 +14,19 @@ uv sync            # creates .venv from uv.lock, dev tools included
 uv run atlas --version
 ```
 
+## Ask questions
+Set `ATLAS_API_KEY` to your OpenAI API key in the environment or in `.env`. The
+model defaults to `o4-mini`; set `ATLAS_OPENAI_MODEL` to override it. If using
+REST ticket ingestion, configure its separate credential as `ATLAS_REST_API_KEY`.
+Start the API with:
+```bash
+uv run uvicorn atlas.api.main:app --reload
+```
+Ingest records with `POST /ingest`, then ask a question with `POST /ask`:
+```json
+{"question": "How do I reset my password?"}
+```
+
 ## Test and lint
 ```bash
 uv run ruff check . && uv run ruff format --check .

@@ -1,6 +1,7 @@
 import httpx
 
 from atlas.ingest import rest_loader
+from atlas.ingest.config import Settings
 
 
 def test_rest_loader_success(monkeypatch):
@@ -58,3 +59,14 @@ def test_rest_loader_success(monkeypatch):
     assert len(records) == 1
     assert records[0].record_id == "API001"
     assert records[0].source == "rest"
+
+
+def test_settings_keep_openai_and_rest_keys_separate(monkeypatch):
+    """Verify OpenAI and REST credentials use separate environment variables."""
+    monkeypatch.setenv("ATLAS_API_KEY", "openai-test-key")
+    monkeypatch.setenv("ATLAS_REST_API_KEY", "rest-test-key")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.openai_api_key == "openai-test-key"
+    assert settings.api_key == "rest-test-key"
