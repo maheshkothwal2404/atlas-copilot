@@ -2,7 +2,6 @@ from atlas.ingest.schemas import CorpusRecord
 
 
 class DocumentStore:
-
     def __init__(self) -> None:
         self._records: list[CorpusRecord] = []
 

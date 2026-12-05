@@ -12,7 +12,7 @@ def load_rest() -> list[CorpusRecord]:
     """Fetch paginated REST API tickets and normalize them as corpus records."""
     records: list[CorpusRecord] = []
 
-    headers = {"Authorization": f"Bearer {settings.api_key}"}
+    headers = {"Authorization": f"Bearer {settings.api_key.get_secret_value()}"}
 
     page = 1
 

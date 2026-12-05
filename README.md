@@ -16,8 +16,9 @@ uv run atlas --version
 
 ## Ask questions
 Set `ATLAS_API_KEY` to your OpenAI API key in the environment or in `.env`. The
-model defaults to `o4-mini`; set `ATLAS_OPENAI_MODEL` to override it. If using
-REST ticket ingestion, configure its separate credential as `ATLAS_REST_API_KEY`.
+API uses GPT-4o Mini (`gpt-4o-mini`) by default; set `ATLAS_LLM_MODEL` to
+override it. If using REST ticket ingestion, configure its separate credential
+as `ATLAS_REST_API_KEY`.
 Start the API with:
 ```bash
 uv run uvicorn atlas.api.main:app --reload

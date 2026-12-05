@@ -16,9 +16,17 @@ from atlas.api.contracts import (
     HealthResponse,
     IngestRequest,
     IngestResponse,
+    SummarizeRequest,
+    SummarizeResponse,
 )
 from atlas.api.store import document_store
 from atlas.ingest.pipeline import run_pipeline
+from atlas.llm.provider import LLMConfigurationError
+from atlas.llm.service import (
+    CostLimitExceeded,
+    SummarizationError,
+    summarization_service,
+)
 
 app = FastAPI(
     title="Atlas Copilot API",
@@ -47,7 +55,6 @@ async def ingest_data(
 ) -> IngestResponse:
 
     async with ingestion_semaphore:
-
         try:
             records = await asyncio.to_thread(
                 run_pipeline,
@@ -64,7 +71,6 @@ async def ingest_data(
             )
 
         except Exception as exc:
-
             raise HTTPException(
                 status_code=500,
                 detail=f"Ingestion failed: {exc}",
@@ -109,3 +115,43 @@ async def ask(request: AskRequest) -> AskResponse:
         answer=answer,
         citations=extract_citations(answer, records),
     )
+
+
+@app.post("/summarize", response_model=SummarizeResponse)
+async def summarize_ticket(
+    request: SummarizeRequest,
+) -> SummarizeResponse:
+    """Summarize a support ticket and return its estimated cost."""
+
+    ticket_text = (
+        f"Ticket ID: {request.ticket_id}\n"
+        f"Title: {request.title}\n"
+        f"Description: {request.description}"
+    )
+
+    try:
+        result = await summarization_service.summarize(ticket_text)
+
+        return SummarizeResponse(
+            ticket_id=request.ticket_id,
+            result=result.summary,
+            estimated_cost_usd=result.estimated_cost_usd,
+        )
+
+    except LLMConfigurationError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
+        ) from exc
+
+    except CostLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+        ) from exc
+
+    except SummarizationError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=str(exc),
+        ) from exc

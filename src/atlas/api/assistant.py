@@ -12,7 +12,7 @@ class OpenAIConfigurationError(RuntimeError):
 
 async def generate_answer(question: str, records: list[CorpusRecord]) -> str:
     """Generate an answer grounded in the supplied corpus records."""
-    if not settings.openai_api_key:
+    if not settings.openai_api_key.get_secret_value():
         raise OpenAIConfigurationError(
             "Set ATLAS_API_KEY to enable question answering."
         )
@@ -24,7 +24,9 @@ async def generate_answer(question: str, records: list[CorpusRecord]) -> str:
         for record in records
     )
 
-    async with AsyncOpenAI(api_key=settings.openai_api_key) as client:
+    async with AsyncOpenAI(
+        api_key=settings.openai_api_key.get_secret_value()
+    ) as client:
         response = await client.responses.create(
             model=settings.openai_model,
             instructions=(
