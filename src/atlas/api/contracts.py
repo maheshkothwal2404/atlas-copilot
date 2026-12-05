@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field, field_validator
 
 from atlas.ingest.schemas import CorpusRecord
+from atlas.llm.schemas import TicketSummary
 
 
 class IngestRequest(BaseModel):
@@ -51,3 +52,19 @@ class AskResponse(BaseModel):
 
     answer: str
     citations: list[str]
+
+
+class SummarizeRequest(BaseModel):
+    ticket_id: str = Field(min_length=1)
+
+    title: str = Field(min_length=1)
+
+    description: str = Field(min_length=10, max_length=5000)
+
+
+class SummarizeResponse(BaseModel):
+    ticket_id: str
+
+    result: TicketSummary
+
+    estimated_cost_usd: float

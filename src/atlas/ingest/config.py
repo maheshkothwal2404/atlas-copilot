@@ -16,7 +16,10 @@ class Settings(BaseSettings):
         default=SecretStr(""),
         validation_alias="ATLAS_API_KEY",
     )
-    openai_model: str = "o4-mini"
+    openai_model: str = Field(
+        default="gpt-4o-mini",
+        validation_alias="ATLAS_LLM_MODEL",
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",
