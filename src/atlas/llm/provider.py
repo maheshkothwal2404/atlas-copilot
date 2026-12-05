@@ -8,6 +8,8 @@ class LLMConfigurationError(RuntimeError):
 
 @dataclass
 class LLMResult:
+    """Model response content, token usage, and model identifier."""
+
     content: str
 
     input_tokens: int
@@ -18,4 +20,6 @@ class LLMResult:
 
 
 class LLMProvider(Protocol):
+    """Interface implemented by asynchronous LLM providers."""
+
     async def generate(self, prompt: str) -> LLMResult: ...

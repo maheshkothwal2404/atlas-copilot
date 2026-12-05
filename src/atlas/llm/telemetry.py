@@ -7,6 +7,7 @@ DATABASE_PATH = Path("data/llm_telemetry.db")
 
 
 def initialize_telemetry() -> None:
+    """Create the telemetry table when it does not already exist."""
 
     DATABASE_PATH.parent.mkdir(
         parents=True,
@@ -30,6 +31,7 @@ def initialize_telemetry() -> None:
 
 
 def calculate_cost(result: LLMResult) -> float:
+    """Estimate request cost using token counts and configured prices."""
 
     from atlas.llm.config import settings
 
@@ -48,6 +50,7 @@ def save_telemetry(
     cost: float,
     status: str,
 ) -> None:
+    """Persist token usage, estimated cost, and request status."""
 
     initialize_telemetry()
 

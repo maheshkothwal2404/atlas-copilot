@@ -1,3 +1,5 @@
+"""Print rows from the local LLM telemetry database."""
+
 import sqlite3
 
 connection = sqlite3.connect("data/llm_telemetry.db")

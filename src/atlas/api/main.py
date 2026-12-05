@@ -121,6 +121,7 @@ async def ask(request: AskRequest) -> AskResponse:
 async def summarize_ticket(
     request: SummarizeRequest,
 ) -> SummarizeResponse:
+    """Summarize a support ticket and return its estimated cost."""
 
     ticket_text = (
         f"Ticket ID: {request.ticket_id}\n"

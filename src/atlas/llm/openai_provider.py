@@ -5,10 +5,14 @@ from atlas.llm.provider import LLMConfigurationError, LLMResult
 
 
 class OpenAIProvider:
+    """Generate structured ticket summaries with OpenAI's async client."""
+
     def __init__(self) -> None:
+        """Create a provider with a lazily initialized client."""
         self.client: AsyncOpenAI | None = None
 
     async def generate(self, prompt: str) -> LLMResult:
+        """Generate a response and return content with token usage."""
 
         if not settings.ATLAS_API_KEY:
             raise LLMConfigurationError("Set ATLAS_API_KEY to enable summarization.")

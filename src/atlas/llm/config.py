@@ -3,6 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class LLMSettings(BaseSettings):
+    """Configure the LLM provider and request cost controls."""
+
     ATLAS_API_KEY: str = Field(default="", validation_alias="ATLAS_API_KEY")
 
     llm_model: str = Field(

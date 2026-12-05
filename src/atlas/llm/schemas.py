@@ -4,6 +4,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class TicketSummary(BaseModel):
+    """Validated structured summary of a support ticket."""
+
     model_config = ConfigDict(str_strip_whitespace=True)
 
     severity: Literal["low", "medium", "high", "critical"]

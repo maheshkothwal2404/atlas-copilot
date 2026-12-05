@@ -12,24 +12,30 @@ from atlas.llm.telemetry import calculate_cost, save_telemetry
 
 
 class CostLimitExceeded(Exception):
-    pass
+    """Raised when a request exceeds the configured cost limit."""
 
 
 class SummarizationError(Exception):
-    pass
+    """Raised when a model response cannot be converted to a summary."""
 
 
 @dataclass
 class SummarizationResult:
+    """Validated ticket summary and estimated request cost."""
+
     summary: TicketSummary
     estimated_cost_usd: float
 
 
 class SummarizationService:
+    """Generate, validate, and account for LLM ticket summaries."""
+
     def __init__(self, provider: LLMProvider) -> None:
+        """Create the service with an LLM provider implementation."""
         self.provider = provider
 
     async def summarize(self, ticket_text: str) -> SummarizationResult:
+        """Summarize ticket text, retry invalid output, and log usage."""
 
         request_id = str(uuid.uuid4())
 

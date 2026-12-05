@@ -55,6 +55,8 @@ class AskResponse(BaseModel):
 
 
 class SummarizeRequest(BaseModel):
+    """Ticket fields submitted for LLM summarization."""
+
     ticket_id: str = Field(min_length=1)
 
     title: str = Field(min_length=1)
@@ -63,6 +65,8 @@ class SummarizeRequest(BaseModel):
 
 
 class SummarizeResponse(BaseModel):
+    """Structured summary and estimated LLM cost for a ticket."""
+
     ticket_id: str
 
     result: TicketSummary
