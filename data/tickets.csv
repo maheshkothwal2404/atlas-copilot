@@ -1,0 +1,4 @@
+ticket_id,title,description,status,created_at
+TICKET001,Password Issue,User cannot reset password,open,2026-12-01T10:00:00
+TICKET002,Login Issue,User cannot login,in_progress,2026-12-02T11:00:00
+TICKET003,Email Issue,User not receiving email,open,2026-12-03T12:00:00
