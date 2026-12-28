@@ -13,8 +13,13 @@ export default function MessageList({
 }: MessageListProps) {
 
   return (
-    <div className="flex-1 overflow-y-auto p-5">
-
+    <div
+      role="log"
+      aria-label="Conversation"
+      aria-live="polite"
+      aria-relevant="additions text"
+      className="flex-1 overflow-y-auto p-5"
+    >
       {messages.length === 0 && (
         <div className="text-center text-slate-500 mt-20">
           <h2 className="text-xl font-semibold">
@@ -36,10 +41,9 @@ export default function MessageList({
 
       {isLoading && (
         <p className="text-sm text-slate-500">
-          Atlas Copilot is thinking...
+          Atlas Copilot is preparing your answer...
         </p>
       )}
-
     </div>
   );
 }

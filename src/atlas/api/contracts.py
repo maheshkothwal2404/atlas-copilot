@@ -54,6 +54,12 @@ class AskResponse(BaseModel):
     citations: list[str]
 
 
+class ErrorResponse(BaseModel):
+    """Error response returned by the API."""
+
+    detail: str
+
+
 class SummarizeRequest(BaseModel):
     """Ticket fields submitted for LLM summarization."""
 

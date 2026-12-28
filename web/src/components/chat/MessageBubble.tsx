@@ -7,8 +7,14 @@ type MessageBubbleProps = {
 export default function MessageBubble({
   message,
 }: MessageBubbleProps) {
-
   const isUser = message.role === "user";
+  const statusLabel = {
+    sending: "Sending...",
+    streaming: "Generating...",
+    sent: "",
+    stopped: "Stopped — partial answer",
+    failed: "Incomplete answer",
+  }[message.status];
 
   return (
     <div
@@ -23,12 +29,20 @@ export default function MessageBubble({
             : "bg-white text-slate-800 shadow"
         }`}
       >
-        <p>{message.content}</p>
+        <p className="whitespace-pre-wrap">
+          {message.content || (message.status === "streaming" ? "..." : "")}
+        </p>
 
-        {message.status === "sending" && (
+        {statusLabel && (
           <small className="block mt-2 opacity-70">
-            Sending...
+            {statusLabel}
           </small>
+        )}
+
+        {message.citations && message.citations.length > 0 && (
+          <p className="mt-2 text-xs opacity-75">
+            Sources: {message.citations.join(", ")}
+          </p>
         )}
       </div>
     </div>

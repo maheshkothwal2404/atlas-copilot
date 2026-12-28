@@ -226,3 +226,11 @@ __marimo__/
 .streamlit/secrets.toml
 
 .python-version
+
+
+# Node.js dependencies
+/node_modules/
+/web/node_modules/
+/web/dist/
+/web/coverage/
+
