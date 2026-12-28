@@ -30,7 +30,11 @@ export default function ChatInput({
       onSubmit={handleSubmit}
       className="flex gap-3 border-t p-4 bg-white"
     >
+      <label htmlFor="chat-question" className="sr-only">
+        Ask Atlas Copilot a question
+      </label>
       <input
+        id="chat-question"
         type="text"
         value={input}
         onChange={(event) => setInput(event.target.value)}

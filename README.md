@@ -19,6 +19,9 @@ Set `ATLAS_API_KEY` to your OpenAI API key in the environment or in `.env`. The
 API uses GPT-4o Mini (`gpt-4o-mini`) by default; set `ATLAS_LLM_MODEL` to
 override it. If using REST ticket ingestion, configure its separate credential
 as `ATLAS_REST_API_KEY`.
+Set `ATLAS_ACCESS_TOKEN` to a long, private bearer token before using protected
+API endpoints. `/health` is public; ingestion, document, question, and
+summarization endpoints require the token.
 Start the API with:
 ```bash
 uv run uvicorn atlas.api.main:app --reload --port 8001
@@ -28,6 +31,9 @@ stream an answer with `POST /ask/stream`:
 ```json
 {"question": "How do I reset my password?"}
 ```
+Send the token in an `Authorization: Bearer <token>` header. The web client
+prompts for the token and keeps it in session storage until sign-out or the
+browser session ends.
 
 ## Web client
 From a second terminal:
@@ -61,12 +67,28 @@ lists and completed answers are cached for 30 seconds; re-ingestion invalidates
 both caches. Read requests retry once for server/network errors, while chat
 generation is retried explicitly by the user.
 
+## Single-container deployment
+Copy `.env.example` to `.env` and set `ATLAS_ACCESS_TOKEN` to a private token.
+Set `ATLAS_API_KEY` to enable OpenAI-backed answers and summaries. Build and
+start the API and production web client together with:
+```bash
+docker compose up --build
+```
+Open `http://localhost:8001`; FastAPI serves the built React app and API from
+the same origin. Set `ATLAS_PORT` in `.env` if host port 8001 is already in use.
+Terminate HTTPS at a trusted reverse proxy when exposing the service beyond
+local development.
+
 ## Test and lint
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run pytest
 ```
-In `web/`, run `npm run build`, `npm run lint`, and `npm test`.
+In `web/`, run `npm run build`, `npm run lint`, and `npm test`. The production
+build enforces TypeScript compilation, Vitest coverage floors (60% statements,
+functions, and lines; 50% branches), WCAG 2.1 A/AA axe checks for the live
+streaming conversation, and a 250 KiB gzip budget for initial JavaScript and
+CSS. It also fails if Vite does not emit lazy-loaded chunks.
 
 ## Architecture
 _Placeholder._ `src/atlas/` holds one package; modules arrive as the project grows:

@@ -230,4 +230,7 @@ __marimo__/
 
 # Node.js dependencies
 /node_modules/
+/web/node_modules/
+/web/dist/
+/web/coverage/
 

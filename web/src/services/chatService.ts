@@ -1,5 +1,9 @@
 import type { components } from "../types/api-schema";
-import { API_BASE_URL, apiClient } from "./apiClient";
+import {
+  API_BASE_URL,
+  apiClient,
+  getAuthorizationHeaders,
+} from "./apiClient";
 
 export type ChatApiResponse = components["schemas"]["AskResponse"];
 export type AskRequest = components["schemas"]["AskRequest"];
@@ -136,6 +140,21 @@ async function readHttpError(response: Response): Promise<ChatApiError> {
   return createHttpError(response.status, payload, response.statusText);
 }
 
+export async function validateAccessToken(token: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/documents`, {
+      headers: getAuthorizationHeaders(token),
+    });
+  } catch (error) {
+    normalizeClientFailure(error);
+  }
+
+  if (!response.ok) {
+    throw await readHttpError(response);
+  }
+}
+
 function apiClientError(status: number, payload: unknown): ChatApiError {
   return createHttpError(status, payload, "");
 }
@@ -209,6 +228,7 @@ export async function streamChatMessage(
       headers: {
         Accept: "text/event-stream",
         "Content-Type": "application/json",
+        ...getAuthorizationHeaders(),
       },
       body: JSON.stringify(requestBody),
       signal: callbacks.signal,

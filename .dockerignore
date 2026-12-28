@@ -1,0 +1,17 @@
+.git
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage*
+htmlcov
+.env
+.env.*
+!.env.example
+data/llm_telemetry.db
+web/node_modules
+web/dist
+web/coverage
+1793883250113-TP2607-Evolving_Project_Learners_Handbook_Atlas_Copilot_Day_09.docx

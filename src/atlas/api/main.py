@@ -1,9 +1,13 @@
 import asyncio
+import secrets
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from openai import OpenAIError
 
 from atlas.api.assistant import (
@@ -49,9 +53,32 @@ app.add_middleware(
 )
 
 DATA_DIRECTORY = Path("data")
+WEB_DIST_DIRECTORY = Path(__file__).resolve().parents[3] / "web" / "dist"
 
 # Maximum number of simultaneous ingestion requests.
 ingestion_semaphore = asyncio.Semaphore(2)
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def require_access_token(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> None:
+    configured_token = api_settings.access_token
+    if configured_token is None or not configured_token.get_secret_value():
+        raise HTTPException(
+            status_code=503,
+            detail="API bearer authentication is not configured.",
+        )
+
+    if credentials is None or not secrets.compare_digest(
+        credentials.credentials.encode("utf-8"),
+        configured_token.get_secret_value().encode("utf-8"),
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -66,7 +93,12 @@ async def health_check() -> HealthResponse:
 @app.post(
     "/ingest",
     response_model=IngestResponse,
-    responses={500: {"model": ErrorResponse}},
+    dependencies=[Depends(require_access_token)],
+    responses={
+        401: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
 async def ingest_data(
     request: IngestRequest,
@@ -95,7 +127,15 @@ async def ingest_data(
             ) from exc
 
 
-@app.get("/documents", response_model=DocumentsResponse)
+@app.get(
+    "/documents",
+    response_model=DocumentsResponse,
+    dependencies=[Depends(require_access_token)],
+    responses={
+        401: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
 async def get_documents(
     limit: int = Query(default=100, ge=1, le=500),
 ) -> DocumentsResponse:
@@ -111,7 +151,9 @@ async def get_documents(
 @app.post(
     "/ask",
     response_model=AskResponse,
+    dependencies=[Depends(require_access_token)],
     responses={
+        401: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
         502: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
@@ -153,9 +195,11 @@ async def ask(request: AskRequest) -> AskResponse:
             "description": "Server-sent answer tokens followed by citations or an error.",
             "content": {"text/event-stream": {"schema": {"type": "string"}}},
         },
+        401: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
     },
+    dependencies=[Depends(require_access_token)],
 )
 async def ask_stream(request: AskRequest) -> StreamingResponse:
     """Stream a grounded answer as server-sent events."""
@@ -181,7 +225,15 @@ async def ask_stream(request: AskRequest) -> StreamingResponse:
     )
 
 
-@app.post("/summarize", response_model=SummarizeResponse)
+@app.post(
+    "/summarize",
+    response_model=SummarizeResponse,
+    dependencies=[Depends(require_access_token)],
+    responses={
+        401: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
 async def summarize_ticket(
     request: SummarizeRequest,
 ) -> SummarizeResponse:
@@ -219,3 +271,28 @@ async def summarize_ticket(
             status_code=502,
             detail=str(exc),
         ) from exc
+
+
+if (WEB_DIST_DIRECTORY / "assets").is_dir():
+    app.mount(
+        "/assets",
+        StaticFiles(directory=WEB_DIST_DIRECTORY / "assets"),
+        name="web-assets",
+    )
+
+
+@app.get("/{file_path:path}", include_in_schema=False)
+async def serve_web_app(file_path: str) -> FileResponse:
+    dist_directory = WEB_DIST_DIRECTORY.resolve()
+    if not dist_directory.is_dir():
+        raise HTTPException(status_code=404, detail="Web application is not built.")
+
+    requested_file = (dist_directory / file_path).resolve()
+    if not requested_file.is_relative_to(dist_directory):
+        raise HTTPException(status_code=404, detail="File not found.")
+    if requested_file.is_file():
+        return FileResponse(requested_file)
+    if Path(file_path).suffix:
+        raise HTTPException(status_code=404, detail="File not found.")
+
+    return FileResponse(dist_directory / "index.html")
