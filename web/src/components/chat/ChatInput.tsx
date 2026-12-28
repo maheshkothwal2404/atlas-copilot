@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 type ChatInputProps = {
   onSend: (message: string) => void;
@@ -9,12 +9,9 @@ export default function ChatInput({
   onSend,
   isLoading,
 }: ChatInputProps) {
-
   const [input, setInput] = useState("");
 
-  function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const message = input.trim();
@@ -23,7 +20,7 @@ export default function ChatInput({
       return;
     }
 
-    onSend(message);
+    void onSend(message);
 
     setInput("");
   }
@@ -33,7 +30,6 @@ export default function ChatInput({
       onSubmit={handleSubmit}
       className="flex gap-3 border-t p-4 bg-white"
     >
-
       <input
         type="text"
         value={input}
@@ -50,7 +46,6 @@ export default function ChatInput({
       >
         Send
       </button>
-
     </form>
   );
 }

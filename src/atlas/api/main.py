@@ -2,17 +2,23 @@ import asyncio
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from openai import OpenAIError
 
 from atlas.api.assistant import (
     OpenAIConfigurationError,
     extract_citations,
     generate_answer,
+    get_openai_api_key,
+    stream_answer,
 )
+from atlas.api.config import settings as api_settings
 from atlas.api.contracts import (
     AskRequest,
     AskResponse,
     DocumentsResponse,
+    ErrorResponse,
     HealthResponse,
     IngestRequest,
     IngestResponse,
@@ -34,6 +40,14 @@ app = FastAPI(
     version="1.0.0",
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=api_settings.allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 DATA_DIRECTORY = Path("data")
 
 # Maximum number of simultaneous ingestion requests.
@@ -49,7 +63,11 @@ async def health_check() -> HealthResponse:
     )
 
 
-@app.post("/ingest", response_model=IngestResponse)
+@app.post(
+    "/ingest",
+    response_model=IngestResponse,
+    responses={500: {"model": ErrorResponse}},
+)
 async def ingest_data(
     request: IngestRequest,
 ) -> IngestResponse:
@@ -90,7 +108,15 @@ async def get_documents(
     )
 
 
-@app.post("/ask", response_model=AskResponse)
+@app.post(
+    "/ask",
+    response_model=AskResponse,
+    responses={
+        409: {"model": ErrorResponse},
+        502: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
 async def ask(request: AskRequest) -> AskResponse:
     """Answer a question using ingested records and return valid citations."""
     records = document_store.get_all()
@@ -106,6 +132,8 @@ async def ask(request: AskRequest) -> AskResponse:
     except OpenAIConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except OpenAIError as exc:
+        print(f"OpenAI API Error: {type(exc).__name__}: {exc}")
+
         raise HTTPException(
             status_code=502,
             detail="The OpenAI request failed.",
@@ -114,6 +142,42 @@ async def ask(request: AskRequest) -> AskResponse:
     return AskResponse(
         answer=answer,
         citations=extract_citations(answer, records),
+    )
+
+
+@app.post(
+    "/ask/stream",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "description": "Server-sent answer tokens followed by citations or an error.",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        },
+        409: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
+async def ask_stream(request: AskRequest) -> StreamingResponse:
+    """Stream a grounded answer as server-sent events."""
+    records = document_store.get_all()
+    if not records:
+        raise HTTPException(
+            status_code=409,
+            detail="No documents are available. Ingest documents before asking a question.",
+        )
+
+    try:
+        api_key = get_openai_api_key()
+    except OpenAIConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return StreamingResponse(
+        stream_answer(request.question, records, api_key),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 
