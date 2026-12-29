@@ -19,6 +19,7 @@ class TokenEvent(TypedDict):
 
 class CompleteEvent(TypedDict):
     citations: list[str]
+    sources: list[dict[str, str]]
 
 
 class ErrorEvent(TypedDict):
@@ -28,6 +29,11 @@ class ErrorEvent(TypedDict):
 
 class OpenAIConfigurationError(RuntimeError):
     """Raised when OpenAI question answering has no configured API key."""
+
+
+NO_ANSWER = (
+    "I couldn't find information in the available sources to answer that question."
+)
 
 
 def get_openai_api_key() -> str:
@@ -68,6 +74,11 @@ async def stream_answer(
     api_key: str,
 ) -> AsyncIterator[str]:
     """Stream answer deltas and a final citation event as SSE frames."""
+    if not records:
+        yield _sse("token", {"delta": NO_ANSWER})
+        yield _sse("complete", {"citations": [], "sources": []})
+        return
+
     answer = ""
     prompt = render_grounded_qa_prompt(question, records)
 
@@ -109,7 +120,10 @@ async def stream_answer(
 
     yield _sse(
         "complete",
-        {"citations": extract_citations(answer, records)},
+        {
+            "citations": extract_citations(answer, records),
+            "sources": source_attributions(answer, records),
+        },
     )
 
 
@@ -118,3 +132,26 @@ def extract_citations(answer: str, records: list[CorpusRecord]) -> list[str]:
     valid_ids = {record.record_id for record in records}
     cited_ids = dict.fromkeys(re.findall(r"\[([^\[\]]+)\]", answer))
     return [record_id for record_id in cited_ids if record_id in valid_ids]
+
+
+def source_attributions(
+    answer: str,
+    records: list[CorpusRecord],
+) -> list[dict[str, str]]:
+    """Return unique cited source metadata with a short supporting excerpt."""
+    by_id: dict[str, CorpusRecord] = {}
+    for record in records:
+        by_id.setdefault(record.record_id, record)
+
+    sources: list[dict[str, str]] = []
+    for record_id in extract_citations(answer, records):
+        record = by_id[record_id]
+        sources.append(
+            {
+                "record_id": record.record_id,
+                "title": record.title,
+                "source": record.source,
+                "excerpt": record.content[:300],
+            }
+        )
+    return sources

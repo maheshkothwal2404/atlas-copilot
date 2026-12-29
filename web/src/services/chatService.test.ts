@@ -41,7 +41,7 @@ describe("streamChatMessage", () => {
           'event: token\r',
           '\ndata: {"delta":"A streamed "}\r\n\r\n',
           'event: token\ndata: {"delta":"answer [doc-1]"}\n\n',
-          'event: complete\ndata: {"citations":["doc-1"]}\n\n',
+          'event: complete\ndata: {"citations":["doc-1"],"sources":[{"record_id":"doc-1","title":"Password Reset","source":"markdown","excerpt":"Use the reset link."}]}\n\n',
         ]),
       ),
     );
@@ -52,6 +52,14 @@ describe("streamChatMessage", () => {
     ).resolves.toEqual({
       answer: "A streamed answer [doc-1]",
       citations: ["doc-1"],
+      sources: [
+        {
+          record_id: "doc-1",
+          title: "Password Reset",
+          source: "markdown",
+          excerpt: "Use the reset link.",
+        },
+      ],
     });
     expect(handlers.onToken).toHaveBeenNthCalledWith(1, "A streamed ");
     expect(handlers.onToken).toHaveBeenNthCalledWith(

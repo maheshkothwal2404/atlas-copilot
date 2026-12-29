@@ -13,7 +13,11 @@ export type ApiErrorKind = "client" | "server" | "network" | "stream";
 
 type ChatStreamEvent =
   | { type: "token"; delta: string }
-  | { type: "complete"; citations: string[] }
+  | {
+      type: "complete";
+      citations: string[];
+      sources: ChatApiResponse["sources"];
+    }
   | { type: "error"; message: string; status?: number };
 
 export class ChatApiError extends Error {
@@ -99,14 +103,19 @@ function parseStreamEvent(
     if (
       !isRecord(payload) ||
       !Array.isArray(payload.citations) ||
-      !payload.citations.every((citation) => typeof citation === "string")
+      !payload.citations.every((citation) => typeof citation === "string") ||
+      !isSourceAttributionArray(payload.sources)
     ) {
       throw new ChatApiError(
         "The API sent an invalid completion event.",
         "stream",
       );
     }
-    return { type: "complete", citations: payload.citations };
+    return {
+      type: "complete",
+      citations: payload.citations,
+      sources: payload.sources,
+    };
   }
 
   if (eventName === "error") {
@@ -121,6 +130,22 @@ function parseStreamEvent(
   }
 
   return null;
+}
+
+function isSourceAttributionArray(
+  value: unknown,
+): value is ChatApiResponse["sources"] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (source) =>
+        isRecord(source) &&
+        typeof source.record_id === "string" &&
+        typeof source.title === "string" &&
+        typeof source.source === "string" &&
+        typeof source.excerpt === "string",
+    )
+  );
 }
 
 async function readHttpError(response: Response): Promise<ChatApiError> {
@@ -265,6 +290,7 @@ export async function streamChatMessage(
   let buffer = "";
   let answer = "";
   let citations: string[] = [];
+  let sources: ChatApiResponse["sources"] = [];
   let completed = false;
   let firstTokenReceived = false;
 
@@ -315,6 +341,7 @@ export async function streamChatMessage(
 
     if (event.type === "complete") {
       citations = event.citations;
+      sources = event.sources;
       completed = true;
       return;
     }
@@ -362,7 +389,7 @@ export async function streamChatMessage(
     );
   }
 
-  return { answer, citations };
+  return { answer, citations, sources };
 }
 
 function isAbortError(error: unknown): boolean {

@@ -11,10 +11,12 @@ from fastapi.staticfiles import StaticFiles
 from openai import OpenAIError
 
 from atlas.api.assistant import (
+    NO_ANSWER,
     OpenAIConfigurationError,
     extract_citations,
     generate_answer,
     get_openai_api_key,
+    source_attributions,
     stream_answer,
 )
 from atlas.api.config import settings as api_settings
@@ -26,6 +28,7 @@ from atlas.api.contracts import (
     HealthResponse,
     IngestRequest,
     IngestResponse,
+    SourceAttribution,
     SummarizeRequest,
     SummarizeResponse,
 )
@@ -112,7 +115,7 @@ async def ingest_data(
                 request.include_rest,
             )
 
-            document_store.save(records)
+            await asyncio.to_thread(document_store.save, records)
 
             return IngestResponse(
                 message="Ingestion completed successfully",
@@ -154,20 +157,20 @@ async def get_documents(
     dependencies=[Depends(require_access_token)],
     responses={
         401: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
         502: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
     },
 )
 async def ask(request: AskRequest) -> AskResponse:
-    """Answer a question using ingested records and return valid citations."""
-    records = document_store.get_all()
-
+    """Retrieve relevant source chunks and answer with validated citations."""
+    records = await asyncio.to_thread(
+        document_store.search,
+        request.question,
+        source=request.source,
+        record_type=request.record_type,
+    )
     if not records:
-        raise HTTPException(
-            status_code=409,
-            detail="No documents are available. Ingest documents before asking a question.",
-        )
+        return AskResponse(answer=NO_ANSWER, citations=[], sources=[])
 
     try:
         answer = await generate_answer(request.question, records)
@@ -175,15 +178,19 @@ async def ask(request: AskRequest) -> AskResponse:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except OpenAIError as exc:
         print(f"OpenAI API Error: {type(exc).__name__}: {exc}")
-
         raise HTTPException(
             status_code=502,
             detail="The OpenAI request failed.",
         ) from exc
 
+    citations = extract_citations(answer, records)
     return AskResponse(
         answer=answer,
-        citations=extract_citations(answer, records),
+        citations=citations,
+        sources=[
+            SourceAttribution(**source)
+            for source in source_attributions(answer, records)
+        ],
     )
 
 
@@ -196,24 +203,26 @@ async def ask(request: AskRequest) -> AskResponse:
             "content": {"text/event-stream": {"schema": {"type": "string"}}},
         },
         401: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
     },
     dependencies=[Depends(require_access_token)],
 )
 async def ask_stream(request: AskRequest) -> StreamingResponse:
-    """Stream a grounded answer as server-sent events."""
-    records = document_store.get_all()
-    if not records:
-        raise HTTPException(
-            status_code=409,
-            detail="No documents are available. Ingest documents before asking a question.",
-        )
+    """Stream a retrieved, grounded answer as server-sent events."""
+    records = await asyncio.to_thread(
+        document_store.search,
+        request.question,
+        source=request.source,
+        record_type=request.record_type,
+    )
 
-    try:
-        api_key = get_openai_api_key()
-    except OpenAIConfigurationError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if records:
+        try:
+            api_key = get_openai_api_key()
+        except OpenAIConfigurationError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+    else:
+        api_key = ""
 
     return StreamingResponse(
         stream_answer(request.question, records, api_key),

@@ -33,7 +33,18 @@ describe("streaming chat accessibility", () => {
         handlers.onFirstToken(10);
         return new Promise<ChatApiResponse>((resolve, reject) => {
           finishStream = () =>
-            resolve({ answer: "A streamed answer", citations: ["doc-1"] });
+            resolve({
+              answer: "A streamed answer [doc-1]",
+              citations: ["doc-1"],
+              sources: [
+                {
+                  record_id: "doc-1",
+                  title: "Password Reset",
+                  source: "markdown",
+                  excerpt: "Use the reset link.",
+                },
+              ],
+            });
           handlers.signal.addEventListener(
             "abort",
             () => reject(new DOMException("Aborted", "AbortError")),
@@ -77,5 +88,17 @@ describe("streaming chat accessibility", () => {
     expect(audit.violations).toEqual([]);
 
     await act(async () => finishStream?.());
+    expect(
+      screen.getByRole("link", { name: "Password Reset (doc-1)" }),
+    ).toHaveAttribute("href", expect.stringContaining("source-doc-1"));
+    expect(screen.getByText(/Use the reset link/)).toBeInTheDocument();
+
+    const completedAudit = await axe.run(container, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+      },
+    });
+    expect(completedAudit.violations).toEqual([]);
   });
 });

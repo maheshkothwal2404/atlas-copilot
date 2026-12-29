@@ -1,7 +1,21 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from atlas.ingest.schemas import CorpusRecord
 from atlas.llm.schemas import TicketSummary
+
+SourceFilter = Literal["markdown", "csv", "rest"]
+RecordTypeFilter = Literal["document", "ticket"]
+
+
+class SourceAttribution(BaseModel):
+    """Citable record and excerpt used to answer a question."""
+
+    record_id: str
+    title: str
+    source: str
+    excerpt: str
 
 
 class IngestRequest(BaseModel):
@@ -36,6 +50,8 @@ class AskRequest(BaseModel):
     """Question submitted to the copilot."""
 
     question: str = Field(min_length=1)
+    source: SourceFilter | None = None
+    record_type: RecordTypeFilter | None = None
 
     @field_validator("question")
     @classmethod
@@ -48,10 +64,11 @@ class AskRequest(BaseModel):
 
 
 class AskResponse(BaseModel):
-    """Answer and source record IDs returned by the copilot."""
+    """Grounded answer with source IDs and attribution details."""
 
     answer: str
     citations: list[str]
+    sources: list[SourceAttribution]
 
 
 class ErrorResponse(BaseModel):

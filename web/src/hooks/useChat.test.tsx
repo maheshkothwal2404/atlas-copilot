@@ -42,6 +42,14 @@ describe("useChat", () => {
       .mockResolvedValueOnce({
         answer: "Complete answer.",
         citations: ["doc-1"],
+        sources: [
+          {
+            record_id: "doc-1",
+            title: "Password reset",
+            source: "markdown",
+            excerpt: "Use the reset link.",
+          },
+        ],
       });
 
     const { result } = renderHook(() => useChat(), {
@@ -66,6 +74,14 @@ describe("useChat", () => {
     expect(result.current.messages[2]).toMatchObject({
       content: "Complete answer.",
       citations: ["doc-1"],
+      sources: [
+        {
+          record_id: "doc-1",
+          title: "Password reset",
+          source: "markdown",
+          excerpt: "Use the reset link.",
+        },
+      ],
       status: "sent",
     });
   });

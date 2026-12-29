@@ -35,6 +35,19 @@ Send the token in an `Authorization: Bearer <token>` header. The web client
 prompts for the token and keeps it in session storage until sign-out or the
 browser session ends.
 
+## Grounded retrieval (Day 11)
+Ingestion splits each record into overlapping text chunks, embeds them locally
+with Chroma's default ONNX embedding model, and stores the vectors in the
+persistent `data/chroma/` index. The model is downloaded the first time Chroma
+embeds data. Docker Compose keeps this index in the `atlas_chroma` named volume.
+`POST /ask` and `/ask/stream` retrieve up to five relevant chunks before
+generating an answer. Requests may include `source` (`markdown`, `csv`, or
+`rest`) and/or `record_type` (`document` or `ticket`) to filter using chunk
+metadata. If no relevant chunks pass the cosine-distance cutoff, Atlas returns
+a clear no-answer response without calling the LLM. Completed answers include
+validated citation IDs and source titles/excerpts; citation links in chat jump
+to their supporting excerpts.
+
 ## Web client
 From a second terminal:
 ```powershell
@@ -59,8 +72,9 @@ generator currently declares a TypeScript 5 peer range while the app uses
 TypeScript 6.
 
 The streaming endpoint emits `token` events, then a `complete` event containing
-validated citations. A mid-stream upstream failure emits an `error` event;
-client cancellation closes the stream and stops generation.
+validated citations and source attributions. A mid-stream upstream failure
+emits an `error` event; client cancellation closes the stream and stops
+generation.
 The web client retains partial text with an incomplete/stopped label and retries
 as a new answer. It measures time to first token in the status line. Document
 lists and completed answers are cached for 30 seconds; re-ingestion invalidates

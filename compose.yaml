@@ -8,3 +8,8 @@ services:
     environment:
       ATLAS_ACCESS_TOKEN: ${ATLAS_ACCESS_TOKEN:?Set ATLAS_ACCESS_TOKEN in .env}
       ATLAS_API_KEY: ${ATLAS_API_KEY:-}
+    volumes:
+      - atlas_chroma:/app/data/chroma
+
+volumes:
+  atlas_chroma:

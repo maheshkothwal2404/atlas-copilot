@@ -126,16 +126,36 @@ export interface components {
         AskRequest: {
             /** Question */
             question: string;
+            /** Source */
+            source?: "markdown" | "csv" | "rest" | null;
+            /** Record Type */
+            record_type?: "document" | "ticket" | null;
         };
         /**
          * AskResponse
-         * @description Answer and source record IDs returned by the copilot.
+         * @description Grounded answer with source IDs and attribution details.
          */
         AskResponse: {
             /** Answer */
             answer: string;
             /** Citations */
             citations: string[];
+            /** Sources */
+            sources: components["schemas"]["SourceAttribution"][];
+        };
+        /**
+         * SourceAttribution
+         * @description Citable record and excerpt used to answer a question.
+         */
+        SourceAttribution: {
+            /** Record Id */
+            record_id: string;
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
+            /** Excerpt */
+            excerpt: string;
         };
         /**
          * CorpusRecord

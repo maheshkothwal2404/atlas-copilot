@@ -97,7 +97,7 @@ def test_documents_limit_validation():
     assert response.status_code == 422
 
 
-def test_ask_endpoint_uses_gpt_4o_mini_and_returns_valid_citations(monkeypatch):
+def test_ask_endpoint_retrieves_filtered_chunks_and_returns_sources(monkeypatch):
     records = [
         CorpusRecord(
             record_id="doc-1",
@@ -108,6 +108,11 @@ def test_ask_endpoint_uses_gpt_4o_mini_and_returns_valid_citations(monkeypatch):
         )
     ]
     calls = {}
+    filters = {}
+
+    def retrieve(question, *, source=None, record_type=None):
+        filters.update(source=source, record_type=record_type)
+        return records
 
     class FakeResponses:
         async def create(self, **kwargs):
@@ -125,10 +130,38 @@ def test_ask_endpoint_uses_gpt_4o_mini_and_returns_valid_citations(monkeypatch):
         async def __aexit__(self, exc_type, exc_value, traceback):
             return None
 
-    monkeypatch.setattr(document_store, "get_all", lambda: records)
+    monkeypatch.setattr(document_store, "search", retrieve)
     monkeypatch.setattr(settings, "openai_api_key", SecretStr("test-key"))
     monkeypatch.setattr(settings, "openai_model", "gpt-4o-mini")
     monkeypatch.setattr(assistant, "AsyncOpenAI", lambda **kwargs: FakeClient())
+
+    response = client.post(
+        "/ask",
+        json={
+            "question": "How do I reset my password?",
+            "source": "markdown",
+            "record_type": "document",
+        },
+        headers=AUTH_HEADERS,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["citations"] == ["doc-1"]
+    assert response.json()["sources"] == [
+        {
+            "record_id": "doc-1",
+            "title": "Password reset",
+            "source": "markdown",
+            "excerpt": "Use the reset link on the sign-in page.",
+        }
+    ]
+    assert filters == {"source": "markdown", "record_type": "document"}
+    assert calls["model"] == "gpt-4o-mini"
+    assert "Use the reset link on the sign-in page." in calls["input"]
+
+
+def test_ask_endpoint_returns_no_answer_when_no_relevant_chunks(monkeypatch):
+    monkeypatch.setattr(document_store, "search", lambda *_args, **_kwargs: [])
 
     response = client.post(
         "/ask",
@@ -137,21 +170,11 @@ def test_ask_endpoint_uses_gpt_4o_mini_and_returns_valid_citations(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json()["citations"] == ["doc-1"]
-    assert calls["model"] == "gpt-4o-mini"
-    assert "Use the reset link on the sign-in page." in calls["input"]
-
-
-def test_ask_endpoint_requires_ingested_records(monkeypatch):
-    monkeypatch.setattr(document_store, "get_all", list)
-
-    response = client.post(
-        "/ask",
-        json={"question": "How do I reset my password?"},
-        headers=AUTH_HEADERS,
-    )
-
-    assert response.status_code == 409
+    assert response.json() == {
+        "answer": assistant.NO_ANSWER,
+        "citations": [],
+        "sources": [],
+    }
 
 
 def test_ask_stream_endpoint_sends_tokens_and_valid_citations(monkeypatch):
@@ -198,7 +221,7 @@ def test_ask_stream_endpoint_sends_tokens_and_valid_citations(monkeypatch):
         async def __aexit__(self, exc_type, exc_value, traceback):
             return None
 
-    monkeypatch.setattr(document_store, "get_all", lambda: records)
+    monkeypatch.setattr(document_store, "search", lambda *_args, **_kwargs: records)
     monkeypatch.setattr(settings, "openai_api_key", SecretStr("test-key"))
     monkeypatch.setattr(settings, "openai_model", "gpt-4o-mini")
     monkeypatch.setattr(assistant, "AsyncOpenAI", lambda **kwargs: FakeClient())
@@ -212,11 +235,20 @@ def test_ask_stream_endpoint_sends_tokens_and_valid_citations(monkeypatch):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert 'event: token\ndata: {"delta": "Use the reset link. "}' in response.text
-    assert 'event: complete\ndata: {"citations": ["doc-1"]}' in response.text
+    assert (
+        'event: complete\ndata: {"citations": ["doc-1"], "sources": '
+        '[{"record_id": "doc-1", "title": "Password reset", "source": "markdown", '
+        '"excerpt": "Use the reset link on the sign-in page."}]}' in response.text
+    )
 
 
-def test_ask_stream_endpoint_requires_ingested_records(monkeypatch):
-    monkeypatch.setattr(document_store, "get_all", list)
+def test_ask_stream_endpoint_streams_no_answer_without_an_api_key(monkeypatch):
+    monkeypatch.setattr(document_store, "search", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(
+        assistant,
+        "get_openai_api_key",
+        lambda: pytest.fail("No-answer responses must not require an API key."),
+    )
 
     response = client.post(
         "/ask/stream",
@@ -224,7 +256,9 @@ def test_ask_stream_endpoint_requires_ingested_records(monkeypatch):
         headers=AUTH_HEADERS,
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 200
+    assert 'event: token\ndata: {"delta": "' + assistant.NO_ANSWER in response.text
+    assert 'event: complete\ndata: {"citations": [], "sources": []}' in response.text
 
 
 def test_stream_answer_closes_openai_stream_when_cancelled(monkeypatch):

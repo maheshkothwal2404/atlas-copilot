@@ -12,6 +12,12 @@ export type ChatMessage = {
   role: MessageRole;
   content: string;
   citations?: string[];
+  sources?: {
+    record_id: string;
+    title: string;
+    source: string;
+    excerpt: string;
+  }[];
   status: ChatMessageStatus;
   createdAt: Date;
 };

@@ -202,6 +202,7 @@ export function useChat() {
                   ...message,
                   content: result.response.answer,
                   citations: result.response.citations,
+                  sources: result.response.sources,
                   status: "sent",
                 }
               : message,
