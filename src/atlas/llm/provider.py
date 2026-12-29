@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from atlas.prompts.library import RenderedPrompt
+
 
 class LLMConfigurationError(RuntimeError):
     """Raised when the LLM provider has no configured API key."""
@@ -22,4 +24,4 @@ class LLMResult:
 class LLMProvider(Protocol):
     """Interface implemented by asynchronous LLM providers."""
 
-    async def generate(self, prompt: str) -> LLMResult: ...
+    async def generate(self, prompt: RenderedPrompt) -> LLMResult: ...

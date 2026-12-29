@@ -67,6 +67,23 @@ lists and completed answers are cached for 30 seconds; re-ingestion invalidates
 both caches. Read requests retry once for server/network errors, while chat
 generation is retried explicitly by the user.
 
+## Prompt library and evaluation
+Ticket extraction and grounded Q&A prompts live in `src/atlas/prompts/` as
+separately versioned templates. Increment a template's version when its wording
+or behavior changes. The synthetic golden set checks both tasks against
+expected fields, facts, and citations; it is deliberately small, so add
+independent holdout cases before using its score as evidence of general quality.
+
+Run the offline scoring tests with `uv run pytest`. To evaluate the current
+templates against the live model and report accuracy, mean latency, estimated
+cost, and prompt versions, run:
+```bash
+uv run atlas-prompts-eval
+```
+The live evaluation requires a valid `ATLAS_API_KEY` and makes billable model
+requests. It exits unsuccessfully if accuracy is below 80%, mean latency exceeds
+30 seconds, or estimated total cost exceeds $0.10.
+
 ## Single-container deployment
 Copy `.env.example` to `.env` and set `ATLAS_ACCESS_TOKEN` to a private token.
 Set `ATLAS_API_KEY` to enable OpenAI-backed answers and summaries. Build and

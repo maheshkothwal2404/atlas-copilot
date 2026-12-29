@@ -1,6 +1,6 @@
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import ValidationError
 
@@ -9,6 +9,7 @@ from atlas.llm.openai_provider import OpenAIProvider
 from atlas.llm.provider import LLMProvider
 from atlas.llm.schemas import TicketSummary
 from atlas.llm.telemetry import calculate_cost, save_telemetry
+from atlas.prompts.library import render_ticket_extraction_prompt
 
 
 class CostLimitExceeded(Exception):
@@ -39,18 +40,7 @@ class SummarizationService:
 
         request_id = str(uuid.uuid4())
 
-        prompt = f"""
-        Analyze the following support ticket.
-
-        Return a JSON object containing:
-        - severity: low, medium, high, or critical
-        - category: authentication, technical, billing, account, or other
-        - entities: list of important names
-        - summary: a clear summary of the issue
-
-        Support ticket:
-        {ticket_text}
-        """
+        prompt = render_ticket_extraction_prompt(ticket_text)
 
         total_cost = 0.0
         total_input_tokens = 0
@@ -113,10 +103,13 @@ class SummarizationService:
                         "Model returned invalid structured output"
                     ) from exc
 
-                prompt += (
-                    "\nYour previous response did not match the "
-                    "required schema. Correct the JSON and return "
-                    "all required fields."
+                prompt = replace(
+                    prompt,
+                    user=(
+                        prompt.user
+                        + "\nYour previous response did not match the required "
+                        "schema. Correct the JSON and return all required fields."
+                    ),
                 )
 
             except json.JSONDecodeError as exc:

@@ -2,6 +2,7 @@ from openai import AsyncOpenAI
 
 from atlas.llm.config import settings
 from atlas.llm.provider import LLMConfigurationError, LLMResult
+from atlas.prompts.library import RenderedPrompt
 
 
 class OpenAIProvider:
@@ -11,7 +12,7 @@ class OpenAIProvider:
         """Create a provider with a lazily initialized client."""
         self.client: AsyncOpenAI | None = None
 
-    async def generate(self, prompt: str) -> LLMResult:
+    async def generate(self, prompt: RenderedPrompt) -> LLMResult:
         """Generate a response and return content with token usage."""
 
         if not settings.ATLAS_API_KEY:
@@ -27,19 +28,8 @@ class OpenAIProvider:
         response = await self.client.chat.completions.create(
             model=settings.llm_model,
             messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are an enterprise support ticket analyst. "
-                        "Return only valid JSON with severity, category, "
-                        "entities, and summary. Follow the requested "
-                        "allowed values exactly."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
+                {"role": "system", "content": prompt.system},
+                {"role": "user", "content": prompt.user},
             ],
             response_format={"type": "json_object"},
             max_completion_tokens=settings.llm_max_output_tokens,
